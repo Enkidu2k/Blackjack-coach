@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blackjack Coach</title>
+<meta name="claude:search" content="Entraîneur de blackjack à 8 jeux sur un tapis vert de casino, avec un croupier et des joueurs robots. Après chaque coup, le coach dit si la décision était la bonne, explique pourquoi et détaille les probabilités. On suit sa progression : niveaux, séries, points faibles, exercices ciblés, tableau de stratégie de base et comptage Hi-Lo.">
+<meta name="theme-color" content="#08201a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BJ Coach">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:dark;--bg:#08201a;--bg2:#0c2a21;--felt:#0e5138;--line:rgba(255,255,255,.13);--ink:#f4f1e8;--mute:#a9bdb2;--gold:#f0c15a;--good:#4fd28a;--bad:#ff6b5b;--blue:#5aa8ff;--cw:clamp(42px,7.2vh,62px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.1}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+main{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;display:none;-webkit-overflow-scrolling:touch}
+.view.on{display:block}
+#v-table.on{display:flex;flex-direction:column;overflow:hidden}
+nav{display:flex;background:#051510;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;font-size:11px;color:var(--mute);min-height:50px}
+nav button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--gold)}
+/* top bar */
+.top{display:flex;align-items:center;gap:10px;padding:6px 14px 8px;font-size:14px}
+.top .bank{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.top .bank small{display:block;font-weight:500;font-size:11px;color:var(--mute)}
+.lvl{flex:1;display:flex;flex-direction:column;gap:3px;align-items:stretch;max-width:180px;margin-inline:auto}
+.lvl span{font-size:12px;color:var(--mute);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvl span b{color:var(--ink)}
+.xp{height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.xp i{display:block;height:100%;background:var(--gold);border-radius:3px;transition:width .5s}
+.stk{display:flex;align-items:center;gap:4px;font-weight:700;font-variant-numeric:tabular-nums;padding:4px 10px;border-radius:20px;background:rgba(240,193,90,.14);color:var(--gold)}
+.stk svg{width:16px;height:16px;fill:currentColor}
+.stk.hot{background:var(--gold);color:#2a1d00}
+/* felt */
+.felt{flex:1;margin:0 8px;border-radius:26px;background:radial-gradient(120% 80% at 50% 0%,#177650 0%,#0e5138 50%,#0a3b29 100%);box-shadow:inset 0 0 0 2px rgba(240,193,90,.25),inset 0 -30px 60px rgba(0,0,0,.25);position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:10px 8px 10px;overflow:hidden}
+.zone{display:flex;flex-direction:column;align-items:center;gap:4px}
+.zname{font-size:12px;color:rgba(255,255,255,.7)}
+.rules{font-size:11.5px;color:rgba(240,193,90,.85);text-align:center;font-style:italic}
+.cnt{align-self:center;font-size:12px;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.3);padding:3px 10px;border-radius:12px;color:var(--ink)}
+.cnt b{color:var(--gold)}
+.hand{display:flex;justify-content:center;padding-inline-end:calc(var(--cw)*.55);min-height:calc(var(--cw)*1.4)}
+.cd{width:var(--cw);height:calc(var(--cw)*1.4);flex:none;border-radius:calc(var(--cw)*.1);background:#fffdf7;color:#1a1a1a;position:relative;box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.08);margin-inline-end:calc(var(--cw)*-.55)}
+.cd b{position:absolute;left:calc(var(--cw)*.08);top:calc(var(--cw)*.04);font-size:calc(var(--cw)*.36);line-height:1;font-weight:700;display:flex;flex-direction:column;align-items:center;letter-spacing:-.04em}
+.cd b small{font-size:calc(var(--cw)*.3);font-weight:400;margin-top:1px}
+.cd i{position:absolute;right:calc(var(--cw)*.1);bottom:calc(var(--cw)*.06);font-style:normal;font-size:calc(var(--cw)*.62);line-height:1}
+.cd.r{color:#c8342a}
+.cd.back{background:repeating-linear-gradient(45deg,#7d1f1a 0 5px,#9b2a22 5px 10px);box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 0 0 3px #fffdf7,inset 0 0 0 4px rgba(240,193,90,.7)}
+.cd.in{animation:deal .32s cubic-bezier(.2,.8,.3,1)}
+.cd.flip{animation:flip .4s ease}
+@keyframes deal{from{transform:translate(30vw,-40vh) rotate(-20deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes flip{0%{transform:rotateY(90deg)}100%{transform:none}}
+.tot{font-size:13px;font-weight:700;background:rgba(0,0,0,.45);padding:2px 9px;border-radius:10px;font-variant-numeric:tabular-nums;min-height:22px}
+.tot.bust{background:var(--bad);color:#fff}
+.tot.bj{background:var(--gold);color:#2a1d00}
+.res{font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:9px}
+.res.w{background:var(--good);color:#06301b}.res.l{background:rgba(0,0,0,.45);color:#ffb3aa}.res.p{background:rgba(255,255,255,.2)}
+.bots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.seat{display:flex;flex-direction:column;align-items:center;gap:3px;--cw:clamp(26px,4.3vh,36px);position:relative}
+.seat .zname{display:flex;gap:5px;align-items:center}
+.seat .dot{width:8px;height:8px;border-radius:50%}
+.seat .hands{display:flex;gap:6px;justify-content:center}
+.bub{position:absolute;top:calc(1.1em + var(--cw)*.5);left:50%;transform:translateX(-50%);font-size:11.5px;font-weight:700;background:#fffdf7;color:#123;padding:2px 8px;border-radius:9px;white-space:nowrap;animation:pop .25s;z-index:2}
+.bub.x{background:#ffd6d1;color:#7a140c}
+@keyframes pop{from{transform:translateX(-50%) scale(.6);opacity:0}}
+.me{gap:5px}
+.me .hands{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.me .h1{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 4px 2px;border-radius:12px}
+.me .h1.act{background:rgba(240,193,90,.16);box-shadow:inset 0 0 0 2px rgba(240,193,90,.7)}
+.me.n2{--cw:clamp(38px,6.2vh,52px)}.me.n3{--cw:clamp(32px,5.2vh,44px)}
+.betchip{font-size:12px;font-weight:700;color:var(--gold)}
+.chipst{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font-size:11px;font-weight:800;color:#fff;border:3px dashed rgba(255,255,255,.75);box-shadow:0 2px 4px rgba(0,0,0,.4)}
+/* feedback */
+.fb{margin:8px 8px 0;border-radius:14px;padding:9px 12px;background:var(--bg2);font-size:14px;line-height:1.35;display:flex;gap:10px;align-items:flex-start;min-height:52px}
+.fb.ok{background:#0f3a28}.fb.ko{background:#3b1714}
+.fb .ic{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px}
+.fb.ok .ic{background:var(--good);color:#06301b}.fb.ko .ic{background:var(--bad);color:#3b0904}
+.fb .tx{flex:1}
+.fb .tx b{display:block;font-size:15px}
+.fb .tx p{margin:2px 0 0;color:#dfe8e2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.fb .more{flex:none;align-self:center;font-size:13px;font-weight:700;color:var(--gold);padding:8px 10px;border-radius:10px;background:rgba(240,193,90,.13);min-height:40px}
+.fb.idle{color:var(--mute);align-items:center}
+/* controls */
+.ctl{padding:8px 8px 10px}
+.acts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.b{min-height:46px;border-radius:13px;font-weight:700;font-size:15px;background:#1d3b31;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;text-align:center;line-height:1.1}
+.b:active{transform:scale(.97)}
+.b:disabled{opacity:.3}
+.b.big{grid-column:span 3;min-height:52px;font-size:17px}
+.b.sm{grid-column:span 2;font-size:14px}
+.b.gold{background:var(--gold);color:#2a1d00}
+.b.hit{background:#c8463a;color:#fff}
+.b.stand{background:#e7b84f;color:#2a1d00}
+.b.dbl{background:#2f9e66;color:#fff}
+.b.spl{background:#3b7fd1;color:#fff}
+.b.sur{background:#56645e;color:#fff}
+.chips{display:flex;justify-content:center;gap:10px;margin-bottom:8px;align-items:center}
+.chip{width:50px;height:50px;border-radius:50%;font-weight:800;font-size:14px;color:#fff;border:4px dashed rgba(255,255,255,.8);box-shadow:0 3px 6px rgba(0,0,0,.4),inset 0 0 0 3px rgba(0,0,0,.15)}
+.c5{background:#d6453a}.c25{background:#2f9e66}.c100{background:#1d1d1d}.c500{background:#7b4fd1}
+.betrow{display:grid;grid-template-columns:1fr 1.2fr 1.6fr;gap:7px;align-items:center}
+.betv{text-align:center;font-size:13px;color:var(--mute)}
+.betv b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.insq{text-align:center;font-size:14.5px;margin-bottom:8px}
+/* pages */
+.page{padding:14px 16px 40px;max-width:760px;margin:0 auto}
+.page h1{font-size:32px;margin:6px 0 4px;letter-spacing:-.01em}
+.page h2{font-size:20px;margin:26px 0 10px}
+.lead{color:var(--mute);margin:0 0 12px}
+.hero{background:radial-gradient(120% 90% at 0% 0%,#177650,#0e5138 60%,#0a3b29);border-radius:22px;padding:18px;display:grid;gap:12px}
+.hero .t{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.hero .t strong{font-size:30px;line-height:1}
+.hero .t span{color:#d5e6dc}
+.hero .xp{height:10px;border-radius:5px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fig{background:var(--bg2);border-radius:16px;padding:12px}
+.fig b{display:block;font-size:clamp(17px,5.4vw,24px);white-space:nowrap;line-height:1.1;font-variant-numeric:tabular-nums}
+.fig span{font-size:12.5px;color:var(--mute)}
+.fig.g b{color:var(--good)}.fig.r b{color:var(--bad)}.fig.y b{color:var(--gold)}
+.rows{display:grid;gap:9px}
+.row{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bar{height:14px;border-radius:7px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:7px;background:var(--good)}
+.bar i.m{background:var(--gold)}.bar i.l{background:var(--bad)}
+.row em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;text-align:end;min-width:4.5em}
+.err{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:var(--bg2);border-radius:14px;padding:11px 12px;width:100%;text-align:left}
+.err b{font-size:15px}.err span{font-size:13px;color:var(--mute)}
+.err .go{grid-row:span 2;font-size:13px;font-weight:700;color:var(--gold)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.bdg{background:var(--bg2);border-radius:14px;padding:10px;text-align:center;font-size:12.5px;color:var(--mute)}
+.bdg i{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 6px;border-radius:50%;background:rgba(255,255,255,.07);font-style:normal;font-weight:800;color:var(--mute)}
+.bdg.on{color:var(--ink)}.bdg.on i{background:var(--gold);color:#2a1d00}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.seg button{padding:8px 14px;border-radius:20px;background:var(--bg2);font-size:14px;min-height:40px;color:var(--mute)}
+.seg button.on{background:var(--gold);color:#2a1d00;font-weight:700}
+.ghost{color:var(--gold);font-weight:700;padding:10px 0}
+/* chart */
+.chart{border-collapse:separate;border-spacing:3px;width:100%;table-layout:fixed;font-size:13px}
+.chart th{font-weight:600;color:var(--mute);font-size:12px;padding:3px 0}
+.chart th.rh{width:3.4em;text-align:right;padding-right:4px;color:var(--ink)}
+.chart td{padding:0}
+.chart td button{width:100%;height:30px;border-radius:6px;font-weight:800;font-size:12px;color:#1a1a1a}
+.aT{background:#ef7a6e}.aR{background:#f0c15a}.aD{background:#4fd28a}.aDr{background:repeating-linear-gradient(135deg,#4fd28a 0 6px,#f0c15a 6px 12px)}.aS{background:#7cb6ff}.aA{background:#c3cbc7}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mute);margin:8px 0}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:22px;height:16px;border-radius:4px;display:inline-grid;place-items:center;font-style:normal;font-size:10px;font-weight:800;color:#1a1a1a}
+.list{display:grid;gap:6px;font-size:14px}
+.list div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;background:var(--bg2);padding:9px 12px;border-radius:12px}
+.list div b{color:var(--gold);font-variant-numeric:tabular-nums}
+/* settings */
+.set{display:grid;gap:10px}
+.opt{background:var(--bg2);border-radius:16px;padding:12px 14px}
+.opt h3{font-size:16px;margin-bottom:3px}
+.opt p{margin:0 0 6px;font-size:13.5px;color:var(--mute)}
+.opt .seg{margin:6px 0 0}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tg{width:52px;height:32px;border-radius:16px;background:#3a4d46;position:relative;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}
+.tg.on{background:var(--good)}.tg.on::after{transform:translateX(20px)}
+/* drill */
+.drill{display:flex;flex-direction:column;gap:12px}
+.dtab{background:radial-gradient(120% 80% at 50% 0%,#177650 0%,#0e5138 55%,#0a3b29 100%);border-radius:22px;padding:16px 10px;display:grid;gap:14px;justify-items:center;--cw:clamp(52px,9vh,70px)}
+.dtab .fb{margin:0;width:100%}
+.dscore{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.dscore b{color:var(--ink)}
+/* sheet */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.sheet.on{display:flex;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.pan{background:#0d261e;width:100%;max-width:640px;max-height:88%;overflow-y:auto;border-radius:24px 24px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));animation:up .28s cubic-bezier(.2,.8,.3,1);-webkit-user-select:text;user-select:text}
+@keyframes up{from{transform:translateY(40%)}}
+.pan .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.pan h2{font-size:24px;margin:0}
+.pan h3{font-size:16px;margin:20px 0 8px}
+.pan p{margin:6px 0;color:#dfe8e2;font-size:15px}
+.x{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.1);font-size:20px;flex:none}
+.verd{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:10px;font-weight:700;font-size:14px}
+.verd.ok{background:var(--good);color:#06301b}.verd.ko{background:var(--bad);color:#3b0904}.verd.nu{background:rgba(255,255,255,.12)}
+.ev{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.6em;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.ev .trk{height:18px;position:relative;background:rgba(255,255,255,.06);border-radius:5px}
+.ev .trk::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:rgba(255,255,255,.35)}
+.ev .trk i{position:absolute;top:2px;bottom:2px;border-radius:4px}
+.ev em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums;font-weight:700}
+.ev .lb small{display:block;font-size:11px;color:var(--gold);font-weight:700}
+.ddist{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;align-items:end;height:110px;margin-top:6px}
+.ddist div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;gap:3px}
+.ddist div i{width:100%;background:#5aa8ff;border-radius:5px 5px 0 0;min-height:2px}
+.ddist div.bu i{background:var(--good)}
+.ddist div em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--mute);font-size:11.5px}
+.box{background:var(--bg2);border-radius:14px;padding:10px 12px;font-size:14px;margin-top:8px}
+.box b{color:var(--gold)}
+.tip{background:rgba(240,193,90,.12);border-radius:14px;padding:10px 12px;margin-top:12px;font-size:14.5px}
+.tip b{color:var(--gold)}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%);background:var(--gold);color:#2a1d00;font-weight:700;padding:10px 16px;border-radius:14px;z-index:60;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.4);animation:pop2 .3s;max-width:90vw;text-align:center}
+@keyframes pop2{from{transform:translate(-50%,-20px);opacity:0}}
+.dlg .pan{border-radius:24px;margin:auto 16px;max-width:420px}
+.small{font-size:12.5px;color:var(--mute)}
+@media (max-height:700px){.fb .tx p{-webkit-line-clamp:2}.rules{display:none}.b{min-height:42px}.b.big{min-height:46px}.chip{width:44px;height:44px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<main>
+ <section class="view on" id="v-table">
+  <div class="top">
+   <div class="bank" id="bank">1 000 €<small>Solde</small></div>
+   <div class="lvl"><span id="lvlt">Niveau 1</span><div class="xp"><i id="xpb" style="width:0"></i></div></div>
+   <div class="stk" id="stk" title="Série de bonnes décisions"><svg viewBox="0 0 24 24"><path d="M13 2s1 4-2 7-3 5-1 8c-3-1-5-4-4-8 1 3 3 3 3 3s-2-6 4-10zm2 7c3 3 4 6 3 9s-4 5-7 4c3 0 5-3 4-6 0 1-1 2-2 2 1-3 2-6 2-9z"/></svg><span id="stkn">0</span></div>
+  </div>
+  <div class="felt" id="felt">
+   <div class="zone">
+    <div class="zname">Croupier</div>
+    <div class="hand" id="dh"></div>
+    <div class="tot" id="dt" hidden></div>
+   </div>
+   <div class="rules" id="rules">Le blackjack paie 3 contre 2 · Le croupier reste sur tous les 17 · 8 jeux</div>
+   <div class="cnt" id="cnt" hidden></div>
+   <div class="bots" id="bots"></div>
+   <div class="zone me" id="me"></div>
+  </div>
+  <div class="fb idle" id="fb"><div class="tx">Mise, distribue, puis joue : le coach analyse chacune de tes décisions.</div></div>
+  <div class="ctl" id="ctl"></div>
+ </section>
+
+ <section class="view" id="v-drill"><div class="page drill">
+  <div><h1>Exercices</h1><p class="lead">Des situations au hasard, sans attendre les autres joueurs. Idéal pour mémoriser la stratégie.</p></div>
+  <div class="seg" id="dfocus"></div>
+  <div class="dscore"><span>Réussite : <b id="dsc">0 / 0</b></span><span>Série : <b id="dstk">0</b></span></div>
+  <div class="dtab" id="dtab"></div>
+  <div class="acts" id="dacts"></div>
+ </div></section>
+
+ <section class="view" id="v-prog"><div class="page" id="prog"></div></section>
+ <section class="view" id="v-strat"><div class="page" id="strat"></div></section>
+ <section class="view" id="v-set"><div class="page" id="sets"></div></section>
+</main>
+<nav id="nav">
+ <button class="on" data-v="table"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="11" height="15" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V8"/><path d="M9.5 8.5 7.5 12h4l-2 3.5"/></svg>Table</button>
+ <button data-v="drill"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Exercices</button>
+ <button data-v="prog"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progrès</button>
+ <button data-v="strat"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Stratégie</button>
+ <button data-v="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</button>
+</nav>
+</div>
+<div class="sheet" id="sheet"><div class="pan" id="pan"></div></div>
+<div class="sheet dlg" id="dlg"><div class="pan" id="dlgp"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const F=(x,d=1)=>x.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=x=>F(x*100)+' %';
+const sgn=(x,d=1)=>(x>0.0005?'+':x<-0.0005?'−':'')+F(Math.abs(x)*100,d)+' %';
+const money=x=>x.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
+const tcs=x=>(x>=0?'+':'−')+F(Math.abs(x));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ================= Storage ================= */
+const KEY='bjcoach.v1';
+const defState=()=>({v:1,bank:1000,xp:0,streak:0,best:0,dec:0,ok:0,hands:0,won:0,lost:0,push:0,bj:0,net:0,cat:{},keys:{},hist:'',sessions:[],badges:{},cntOk:0,drill:0,drillOk:0,dstreak:0,set:{mode:'base',count:false,bots:3,speed:1,sound:true},lastBet:25,focus:'all'});
+let S;
+try{S=Object.assign(defState(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=defState()}
+S.set=Object.assign(defState().set,S.set||{});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const sess={t:Date.now(),d:0,ok:0,h:0,net:0};
+S.sessions=(S.sessions||[]).filter(s=>s.d>0||s.h>0).slice(-40);
+S.sessions.push(sess);
+
+/* ================= Cards & shoe ================= */
+const DECKS=8,PEN=.75;
+const RK=['','A','2','3','4','5','6','7','8','9','10','V','D','R'];
+const SU=['♠','♥','♦','♣'];
+const val=r=>r===1?1:Math.min(r,10);
+const INIT=[0,32,32,32,32,32,32,32,32,32,128];
+let shoe=[],cutAt=0,seen=new Array(11).fill(0),rc=0;
+const hilo=v=>v>=2&&v<=6?1:(v===1||v===10)?-1:0;
+function newShoe(){
+ shoe=[];
+ for(let d=0;d<DECKS;d++)for(let s=0;s<4;s++)for(let r=1;r<=13;r++)shoe.push({r,s,v:val(r)});
+ for(let i=shoe.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[shoe[i],shoe[j]]=[shoe[j],shoe[i]]}
+ cutAt=Math.round(shoe.length*(1-PEN));seen.fill(0);rc=0;
+}
+function see(c){seen[c.v]++;rc+=hilo(c.v)}
+function draw(up=true){const c=Object.assign({},shoe.pop());c.up=up;c.nw=true;if(up)see(c);snd('card');return c}
+const unseenTotal=()=>416-seen.reduce((a,b)=>a+b,0);
+const decksLeft=()=>Math.max(unseenTotal()/52,.25);
+const tcNow=()=>rc/decksLeft();
+const compNow=()=>INIT.map((n,v)=>v?n-seen[v]:0);
+function probs(cnt){const t=cnt.reduce((a,b)=>a+b,0);return cnt.map(x=>x/t)}
+function hv(cards){let h=0,a=false;for(const c of cards){h+=c.v;if(c.v===1)a=true}const soft=a&&h+10<=21;return{t:soft?h+10:h,soft,h,a}}
+const isBJ=cards=>cards.length===2&&hv(cards).t===21;
+
+/* ================= Probability engine ================= */
+function dealerDist(up,p){
+ const memo=new Map();
+ const f=(h,a)=>{
+  if(h>21)return[0,0,0,0,0,1];
+  const b=a&&h+10<=21?h+10:h;
+  if(b>=17){const r=[0,0,0,0,0,0];r[b-17]=1;return r}
+  const k=h*2+(a?1:0);if(memo.has(k))return memo.get(k);
+  const r=[0,0,0,0,0,0];
+  for(let c=1;c<=10;c++){if(!p[c])continue;const d=f(h+c,a||c===1);for(let i=0;i<6;i++)r[i]+=p[c]*d[i]}
+  memo.set(k,r);return r};
+ const q=p.slice();if(up===1)q[10]=0;if(up===10)q[1]=0;
+ const s=q.reduce((a,b)=>a+b,0),r=[0,0,0,0,0,0];
+ for(let c=1;c<=10;c++){if(!q[c])continue;const d=f(up+c,up===1||c===1);for(let i=0;i<6;i++)r[i]+=q[c]/s*d[i]}
+ return r;
+}
+function evs(cards,up,p,o){
+ const D=dealerDist(up,p);
+ const stand=t=>{if(t>21)return-1;let e=D[5];for(let i=0;i<5;i++){const dt=17+i;if(t>dt)e+=D[i];else if(t<dt)e-=D[i]}return e};
+ const memo=new Map();
+ const bt=(h,a)=>a&&h+10<=21?h+10:h;
+ const best=(h,a)=>{if(h>21)return-1;const b=bt(h,a),s=stand(b);if(b>=21)return s;return Math.max(s,hit(h,a))};
+ const hit=(h,a)=>{const k=h*2+(a?1:0);if(memo.has(k))return memo.get(k);let e=0;for(let c=1;c<=10;c++)if(p[c])e+=p[c]*best(h+c,a||c===1);memo.set(k,e);return e};
+ const dbl=(h,a)=>{let e=0;for(let c=1;c<=10;c++){if(!p[c])continue;const nh=h+c;e+=p[c]*(nh>21?-1:stand(bt(nh,a||c===1)))}return 2*e};
+ const {h,a}=hv(cards);
+ const ev={S:stand(bt(h,a)),H:hit(h,a)};
+ if(o.dbl)ev.D=dbl(h,a);
+ if(o.split){const v=cards[0].v;let e=0;
+  for(let c=1;c<=10;c++){if(!p[c])continue;const nh=v+c,na=v===1||c===1;
+   e+=p[c]*(v===1?stand(bt(nh,na)):Math.max(best(nh,na),dbl(nh,na)))}
+  ev.P=2*e}
+ if(o.surr)ev.R=-.5;
+ let pb=0;const bustOn=[];for(let c=1;c<=10;c++)if(h+c>21){pb+=p[c];bustOn.push(c)}
+ return{ev,D,pb,bustOn};
+}
+
+/* ================= Strategy ================= */
+const DN=u=>u===1?11:u;
+const UN=u=>u===1?'As':String(u);
+const NAME={H:'Tirer',S:'Rester',D:'Doubler',P:'Séparer',R:'Abandonner',Y:'Prendre l’assurance',N:'Refuser l’assurance'};
+const VERB={H:'tire',S:'reste',D:'double',P:'sépare',R:'abandonne'};
+function basicRaw(cards,up,o){
+ const d=DN(up),{t,soft}=hv(cards),two=cards.length===2;
+ if(o.split&&two&&cards[0].v===cards[1].v){
+  const v=cards[0].v;let sp=false;
+  if(v===1||v===8)sp=true;else if(v===9)sp=d<=6||d===8||d===9;else if(v===7)sp=d<=7;else if(v===6)sp=d<=6;else if(v===4)sp=d===5||d===6;else if(v===2||v===3)sp=d<=7;
+  if(sp)return'P';
+ }
+ if(soft){
+  if(t>=19)return'S';
+  if(t===18)return d>=3&&d<=6?'Ds':d<=8?'S':'H';
+  if(t===17)return d>=3&&d<=6?'D':'H';
+  if(t>=15)return d>=4&&d<=6?'D':'H';
+  if(t>=13)return d>=5&&d<=6?'D':'H';
+  return'H';
+ }
+ if(t>=17)return'S';
+ if(t===16)return d<=6?'S':d>=9?'Rh':'H';
+ if(t===15)return d<=6?'S':d===10?'Rh':'H';
+ if(t>=13)return d<=6?'S':'H';
+ if(t===12)return d>=4&&d<=6?'S':'H';
+ if(t===11)return d<=10?'D':'H';
+ if(t===10)return d<=9?'D':'H';
+ if(t===9)return d>=3&&d<=6?'D':'H';
+ return'H';
+}
+function resolve(a,o){if(a==='Ds')return o.dbl?'D':'S';if(a==='D')return o.dbl?'D':'H';if(a==='Rh')return o.surr?'R':'H';return a}
+const hard=(t,d)=>x=>!x.soft&&x.t===t&&x.d===d;
+const W_STIFF='Plus il reste de cartes de valeur 10, plus tu sautes souvent en tirant sur une main entre 12 et 16. Rester devient meilleur.';
+const W_SMALL='Le sabot est riche en petites cartes : le croupier saute moins souvent et tirer devient moins risqué pour toi.';
+const W_DBL='Il reste beaucoup de cartes de valeur 10 : ta main a plus de chances de finir à 19, 20 ou 21. Doubler devient rentable.';
+const W_SUR='Avec un sabot riche en 10, le croupier fait plus souvent une main forte et tu sautes plus souvent : abandonner devient la moindre perte.';
+const DEV=[
+ {n:'14 contre 10 : abandon',m:x=>hard(14,10)(x)&&x.o.surr,i:3,ge:1,a:'R',w:W_SUR},
+ {n:'15 contre 10 : tirer sous 0',m:x=>hard(15,10)(x)&&x.o.surr,i:0,ge:0,a:'H',w:'Le sabot est riche en petites cartes : tirer sur 15 devient moins risqué et l’abandon coûte plus qu’il ne rapporte.'},
+ {n:'15 contre 9 : abandon',m:x=>hard(15,9)(x)&&x.o.surr,i:2,ge:1,a:'R',w:W_SUR},
+ {n:'15 contre As : abandon',m:x=>hard(15,11)(x)&&x.o.surr,i:1,ge:1,a:'R',w:W_SUR},
+ {n:'10,10 contre 5 : séparer',pr:1,m:x=>x.pair&&x.v===10&&x.d===5&&x.o.split,i:5,ge:1,a:'P',w:'Avec beaucoup de 10 restants, le croupier saute très souvent sur un 5. Séparer met deux mises sur deux mains qui démarrent fort.'},
+ {n:'10,10 contre 6 : séparer',pr:1,m:x=>x.pair&&x.v===10&&x.d===6&&x.o.split,i:4,ge:1,a:'P',w:'Avec beaucoup de 10 restants, le croupier saute très souvent sur un 6. Séparer met deux mises sur deux mains qui démarrent fort.'},
+ {n:'16 contre 10 : rester',m:x=>hard(16,10)(x)&&!x.o.surr,i:0,ge:1,a:'S',w:W_STIFF},
+ {n:'15 contre 10 : rester',m:x=>hard(15,10)(x)&&!x.o.surr,i:4,ge:1,a:'S',w:W_STIFF},
+ {n:'16 contre 9 : rester',m:x=>hard(16,9)(x)&&!x.o.surr,i:5,ge:1,a:'S',w:W_STIFF},
+ {n:'10 contre 10 : doubler',m:x=>hard(10,10)(x)&&x.o.dbl,i:4,ge:1,a:'D',w:W_DBL},
+ {n:'10 contre As : doubler',m:x=>hard(10,11)(x)&&x.o.dbl,i:4,ge:1,a:'D',w:W_DBL},
+ {n:'11 contre As : doubler',m:x=>hard(11,11)(x)&&x.o.dbl,i:1,ge:1,a:'D',w:W_DBL},
+ {n:'9 contre 2 : doubler',m:x=>hard(9,2)(x)&&x.o.dbl,i:1,ge:1,a:'D',w:W_DBL},
+ {n:'9 contre 7 : doubler',m:x=>hard(9,7)(x)&&x.o.dbl,i:3,ge:1,a:'D',w:W_DBL},
+ {n:'12 contre 2 : rester',m:hard(12,2),i:3,ge:1,a:'S',w:W_STIFF},
+ {n:'12 contre 3 : rester',m:hard(12,3),i:2,ge:1,a:'S',w:W_STIFF},
+ {n:'12 contre 4 : tirer sous 0',m:hard(12,4),i:0,ge:0,a:'H',w:W_SMALL},
+ {n:'13 contre 2 : tirer sous −1',m:hard(13,2),i:-1,ge:0,a:'H',w:W_SMALL},
+ {n:'13 contre 3 : tirer sous −2',m:hard(13,3),i:-2,ge:0,a:'H',w:W_SMALL},
+];
+function recommend(cards,up,o,tc,mode){
+ const raw=basicRaw(cards,up,o),base=resolve(raw,o);
+ const {t,soft}=hv(cards),two=cards.length===2;
+ const x={t,soft,d:DN(up),o,pair:two&&cards[0].v===cards[1].v,v:cards[0].v};
+ let near=null,on=false;
+ for(const r of DEV){if(!r.m(x))continue;if(base==='P'&&!r.pr)continue;near=r;on=r.ge?tc>=r.i:tc<r.i;break}
+ const dev=mode==='count'&&on?near:null;
+ return{a:dev?dev.a:base,base,raw,dev,near,on};
+}
+
+/* ================= Explanations ================= */
+function explain(cx,E){
+ const{cards,up}=cx,{t,soft}=hv(cards),d=DN(up),U=UN(up),two=cards.length===2;
+ const pair=two&&cards[0].v===cards[1].v&&cx.o.split,v=cards[0].v;
+ const db=pct(E.D[5]),pb=pct(E.pb),p10=pct(cx.p[10]);
+ const base=cx.rec.base;
+ const strong=E.D.slice(2,5).reduce((a,b)=>a+b,0);
+ const L=[];let tip='';
+ if(pair){
+  const pv=v===1?'As':v;
+  if(v===1){L.push(`Deux As font 12 : une main médiocre. Séparés, chaque As devient un départ en or, avec environ ${p10} de chances de recevoir une carte de valeur 10 pour faire 21.`);tip='On sépare <b>toujours</b> les As et les 8.'}
+  else if(v===8){L.push(`8 + 8 = 16, la pire main du blackjack. Séparer transforme une main presque perdante en deux mains qui démarrent à 8.`);tip='On sépare <b>toujours</b> les As et les 8.'}
+  else if(v===10&&base!=='P'){L.push(`20 est une main excellente : contre un ${U}, elle gagne ou fait égalité la grande majorité du temps. On ne casse jamais une main gagnante.`);tip='On ne sépare <b>jamais</b> les 10 ni les 5.'}
+  else if(v===5){L.push(`Deux 5 font 10, un total idéal pour doubler. Séparés, tu aurais deux mains qui démarrent à 5, très faibles.`);tip='On ne sépare <b>jamais</b> les 10 ni les 5 : une paire de 5, c’est un 10.'}
+  else if(v===9){
+   if(base==='P')L.push(`18 n’est pas assez solide contre un ${U}. Deux mains qui partent de 9 rapportent davantage, car le croupier ${d<=6?`saute souvent (${db})`:'finit souvent sur 18 ou 19'}.`);
+   else if(d===7)L.push(`Contre un 7, le croupier vise souvent 17 : ton 18 le bat déjà. Pas besoin de risquer deux mises.`);
+   else L.push(`Contre un ${U}, le croupier est fort : deux mains de 9 perdraient souvent. On garde 18.`);
+   tip='Paire de 9 : on sépare, sauf contre 7, 10 et As.'}
+  else{
+   if(base==='P')L.push(`Contre un ${U} (le croupier saute ${db} du temps), séparer tes ${pv} met deux mises sur la table quand le croupier est en difficulté. Doubler après séparation est autorisé, ce qui rend la séparation encore plus rentable.`);
+   else L.push(`Contre un ${U}, séparer tes ${pv} ne ferait que miser deux fois sur deux mains faibles : on joue le total de ${t}.`);
+   tip=v===4?'Paire de 4 : on sépare seulement contre 5 et 6.':v===6?'Paire de 6 : on sépare contre 2 à 6.':'Paires de 2, 3 et 7 : on sépare contre 2 à 7.';
+  }
+  if(base==='P')return{L,tip};
+ }
+ if(soft){
+  if(t<=12)L.push(`Main souple : aucune carte ne peut te faire sauter, et 12 ne gagne presque jamais. Tire.`);
+  else if(t<=17){
+   if(base==='D')L.push(`Avec ${t} souple, l’As peut repasser à 1 : une carte ne peut pas te faire sauter. Contre un ${U} faible (il saute ${db} du temps), double pour miser plus quand tu es favori.`);
+   else L.push(`${t} souple ne gagne presque jamais tel quel : si le croupier ne saute pas, il fait au moins 17. Tirer est sans risque, l’As te protège.${two&&d<=6?` Contre ${U}, le croupier n’est pas assez faible pour doubler.`:''}`);
+   tip='Mains souples : on ne reste jamais sur 17 souple ou moins.';
+  }else if(t===18){
+   if(base==='D'||(cx.rec.raw==='Ds'&&base==='S'&&d>=3))L.push(`18 souple contre un ${U} : le croupier saute ${db} du temps. Doubler rapporte plus que rester, et ta main souple encaisse bien une carte.${base==='S'?' Tu ne peux plus doubler ici, donc on reste.':''}`);
+   else if(base==='S')L.push(`18 bat le 17 et égalise le 18, les résultats les plus fréquents du croupier avec un ${U}.`);
+   else L.push(`Contre un ${U}, le croupier finit sur 19, 20 ou 21 dans ${pct(strong)} des cas : ton 18 est souvent battu. Main souple, donc tirer ne peut pas te faire sauter tout de suite.`);
+   tip='18 souple : double contre 3 à 6, reste contre 2, 7 et 8, tire contre 9, 10 et As.';
+  }else{L.push(`${t} souple est une main forte : reste.`);tip='19 souple et plus : on reste.'}
+  return{L,tip};
+ }
+ if(t<=11){
+  if(base==='D')L.push(`Avec ${t}, une carte de valeur 10 (${p10} des cartes restantes) te donne ${t+10}. Contre un ${U}, tu es favori : double ta mise.`);
+  else L.push(`Avec ${t}, aucune carte ne peut te faire sauter : tirer est sans risque.${t>=9&&two?` Contre un ${U}, le croupier est trop fort pour justifier de doubler.`:''}`);
+  tip=t===11?'11 : double contre tout sauf l’As.':t===10?'10 : double contre 2 à 9.':t===9?'9 : double contre 3 à 6.':'8 ou moins : on tire toujours.';
+ }else if(t>=17){
+  L.push(`Avec ${t}, tirer te ferait sauter ${pb} du temps. Reste.`);tip='17 dur et plus : on reste toujours.';
+ }else if(base==='R'){
+  L.push(`Contre un ${U}, ${t} est l’une des pires mains : tu perds en moyenne plus de la moitié de ta mise quoi que tu fasses (rester ${sgn(E.ev.S)}, tirer ${sgn(E.ev.H)}). Abandonner te coûte exactement 50 % : c’est la moindre perte.`);
+  tip='Abandon : 16 contre 9, 10 et As ; 15 contre 10. Seulement sur tes deux premières cartes.';
+ }else if(base==='S'){
+  L.push(`Le croupier montre un ${U}, une carte faible : il doit tirer et saute ${db} du temps. En tirant, tu sauterais ${pb} du temps. Reste et laisse-le prendre le risque.`);
+  tip='12 à 16 contre 2 à 6 : on reste (sauf 12 contre 2 et 3).';
+ }else if(t===12&&d<=3){
+  L.push(`Avec 12, seules les cartes de valeur 10 te font sauter (${pb}). Contre un ${U}, le croupier ne saute que ${db} du temps : tirer est légèrement meilleur.`);
+  tip='12 contre 2 ou 3 : on tire. Contre 4, 5, 6 : on reste.';
+ }else{
+  L.push(`Contre un ${U}, le croupier finit à 17 ou plus dans ${pct(1-E.D[5])} des cas. En restant sur ${t}, tu ne gagnes que s’il saute (${db}). Tirer est risqué (${pb} de sauter), mais rester est pire.`);
+  tip='12 à 16 contre 7, 8, 9, 10 ou As : on tire (ou on abandonne si c’est permis).';
+ }
+ return{L,tip};
+}
+
+/* ================= Sound ================= */
+let ac=null;
+function snd(k){
+ if(!S.set.sound)return;
+ try{
+  ac=ac||new(window.AudioContext||window.webkitAudioContext)();
+  const seq={card:[[700,.03,'triangle',.05]],ok:[[660,.08,'sine',.12],[990,.12,'sine',.12]],bad:[[220,.16,'square',.05]],win:[[523,.08,'sine',.1],[659,.08,'sine',.1],[784,.14,'sine',.1]],lvl:[[523,.1,'sine',.12],[784,.1,'sine',.12],[1046,.2,'sine',.12]]}[k];
+  let t=ac.currentTime;
+  for(const[f,du,ty,vo]of seq){const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(vo,t);g.gain.exponentialRampToValueAtTime(.0001,t+du);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+du+.02);t+=du*.9}
+ }catch(e){}
+}
+
+/* ================= Progress & XP ================= */
+const TITLES=['Touriste','Débutant','Apprenti','Habitué','Joueur averti','Tacticien','Stratège','Calculateur','Compteur','Pro du sabot','Légende du casino'];
+const lvlOf=xp=>{let n=1;while(xp>=50*n*(n+1))n++;return n};
+const lvlBase=n=>50*(n-1)*n;
+const CATN={hard:'Mains dures',soft:'Mains souples',pair:'Paires',ins:'Assurance'};
+const BADGES=[
+ {k:'first',n:'Première décision',i:'1',t:s=>s.dec>=1},
+ {k:'s10',n:'Série de 10',i:'10',t:s=>s.best>=10},
+ {k:'s25',n:'Série de 25',i:'25',t:s=>s.best>=25},
+ {k:'s50',n:'Série de 50',i:'50',t:s=>s.best>=50},
+ {k:'d100',n:'100 décisions',i:'C',t:s=>s.dec>=100},
+ {k:'d1000',n:'1 000 décisions',i:'M',t:s=>s.dec>=1000},
+ {k:'bj',n:'Premier blackjack',i:'21',t:s=>s.bj>=1},
+ {k:'acc',n:'95 % sur 100 coups',i:'%',t:s=>s.hist.length>=100&&acc100()>=.95},
+ {k:'pair',n:'Maître des paires',i:'P',t:s=>catOk(s,'pair',30,.9)},
+ {k:'soft',n:'Roi des mains souples',i:'S',t:s=>catOk(s,'soft',30,.9)},
+ {k:'cnt',n:'Compteur : 50 écarts justes',i:'+',t:s=>s.cntOk>=50},
+ {k:'drill',n:'100 exercices',i:'E',t:s=>s.drill>=100},
+ {k:'rich',n:'Solde de 2 000 €',i:'€',t:s=>s.bank>=2000},
+];
+const catOk=(s,c,n,r)=>{const x=s.cat[c];return x&&x.n>=n&&x.ok/x.n>=r};
+const acc100=()=>{const h=S.hist.slice(-100);if(!h.length)return 0;return h.split('').filter(c=>c==='1').length/h.length};
+let toastT=null;
+function toast(msg){document.querySelectorAll('.toast').forEach(t=>t.remove());const el=document.createElement('div');el.className='toast';el.textContent=msg;document.body.appendChild(el);clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),2600)}
+function record(key,cat,ok,drill,isDev){
+ S.dec++;sess.d++;
+ const c=S.cat[cat]||(S.cat[cat]={n:0,ok:0});c.n++;
+ const k=S.keys[key]||(S.keys[key]={n:0,e:0});k.n++;
+ S.hist=(S.hist+(ok?'1':'0')).slice(-300);
+ const lv=lvlOf(S.xp);
+ if(ok){S.ok++;sess.ok++;c.ok++;S.streak++;S.best=Math.max(S.best,S.streak);S.xp+=10+(S.streak>=5?5:0)+(S.streak>=15?5:0)+(isDev?10:0);if(isDev)S.cntOk++}
+ else{k.e++;S.streak=0}
+ if(drill){S.drill++;if(ok){S.drillOk++;S.dstreak++}else S.dstreak=0}
+ const nl=lvlOf(S.xp);
+ if(nl>lv){setTimeout(()=>{toast(`Niveau ${nl} : ${TITLES[Math.min(nl-1,10)]} !`);snd('lvl')},400)}
+ for(const b of BADGES)if(!S.badges[b.k]&&b.t(S)){S.badges[b.k]=Date.now();setTimeout(()=>toast(`Badge débloqué : ${b.n}`),nl>lv?3000:500)}
+ save();renderTop();
+}
+function keyOf(cards,up,o){const{t,soft}=hv(cards),two=cards.length===2;if(o.split&&two&&cards[0].v===cards[1].v)return{key:`P${cards[0].v}v${up}`,cat:'pair'};return soft?{key:`S${t}v${up}`,cat:'soft'}:{key:`H${t}v${up}`,cat:'hard'}}
+function klabel(k){if(k==='I')return'Assurance';const ty=k[0],[a,u]=k.slice(1).split('v').map(Number),U=UN(u);
+ if(ty==='P')return`Paire de ${a===1?'As':a} contre ${U}`;if(ty==='S')return`${a} souple contre ${U}`;return`${a} dur contre ${U}`}
+
+/* ================= Grading ================= */
+let lastCx=null;
+function grade(cx){
+ // cx: {kind:'play',cards,up,o,tc,p,user,drill}
+ const mode=S.set.mode;
+ if(cx.kind==='ins'){
+  const rec=mode==='count'&&cx.tc>=3?'Y':'N';cx.rec={a:rec};cx.ok=cx.user===rec;
+  record('I','ins',cx.ok,cx.drill,cx.ok&&rec==='Y');
+  const ev=3*cx.p[10]-1;
+  cx.short=rec==='Y'?`Le true count est ${tcs(cx.tc)} : il reste ${pct(cx.p[10])} de cartes de valeur 10, assez pour rendre l’assurance rentable (+${F(ev*100)} %).`:`L’assurance n’est rentable que s’il reste plus d’un tiers de cartes de valeur 10. Il n’en reste que ${pct(cx.p[10])} : c’est un pari perdant.`;
+  cx.title=cx.ok?(rec==='Y'?'Bien vu, assurance prise':'Bien joué, pas d’assurance'):(rec==='Y'?'Il fallait prendre l’assurance':'Il ne fallait pas prendre l’assurance');
+ }else{
+  const rec=recommend(cx.cards,cx.up,cx.o,cx.tc,mode);cx.rec=rec;
+  cx.ok=cx.user===rec.a;
+  const{key,cat}=keyOf(cx.cards,cx.up,cx.o);cx.key=key;
+  record(key,cat,cx.ok,cx.drill,cx.ok&&!!rec.dev);
+  cx.E=evs(cx.cards,cx.up,cx.p,cx.o);
+  const ex=explain(cx,cx.E);cx.ex=ex;
+  cx.short=rec.dev?`Comptage : au true count ${tcs(cx.tc)}, le bon coup devient « ${NAME[rec.dev.a]} » au lieu de « ${NAME[rec.base]} ». ${rec.dev.w}`:ex.L[0];
+  cx.title=cx.ok?`Bien joué : ${NAME[cx.user].toLowerCase()}`:`Le bon coup : ${NAME[rec.a].toLowerCase()}`;
+ }
+ snd(cx.ok?'ok':'bad');
+ lastCx=cx;return cx;
+}
+function fbHTML(cx,idle){
+ if(!cx)return`<div class="tx">${idle||''}</div>`;
+ return`<div class="ic">${cx.ok?'✓':'✗'}</div><div class="tx"><b>${esc(cx.title)}</b><p>${esc(cx.short)}</p></div><button class="more" data-more>Plus de<br>détails</button>`;
+}
+function showFb(el,cx){el.className='fb '+(cx.ok?'ok':'ko');el.innerHTML=fbHTML(cx);el.querySelector('[data-more]').onclick=()=>openDetail(cx)}
+
+/* ================= Detail sheet ================= */
+function evRow(k,e,cx,max){
+ const w=Math.min(Math.abs(e)/max,1)*50;
+ const col=e>=0?'var(--good)':'var(--bad)';
+ const tags=[];if(cx.rec&&k===cx.rec.a)tags.push('meilleur coup');if(cx.user===k&&k!==(cx.rec&&cx.rec.a))tags.push('ton choix');else if(cx.user===k)tags[0]='meilleur coup · ton choix';
+ return`<div class="ev"><div class="lb">${NAME[k]}${tags.length?`<small>${tags.join(' · ')}</small>`:''}</div><div class="trk"><i style="background:${col};${e>=0?`left:50%`:`right:50%`};width:${w}%"></i></div><em style="color:${col}">${sgn(e)}</em></div>`;
+}
+function openDetail(cx){
+ const P=$('#pan');let h='';
+ const verd=cx.user?`<span class="verd ${cx.ok?'ok':'ko'}">${cx.ok?'Bonne décision':'Décision à corriger'}</span>`:`<span class="verd nu">Stratégie : ${NAME[cx.rec.a]}</span>`;
+ if(cx.kind==='ins'){
+  const ev=3*cx.p[10]-1;
+  h=`<div class="hd"><div><h2>Assurance</h2>${verd}</div><button class="x" data-x aria-label="Fermer">✕</button></div>
+  <p>Le croupier montre un As. L’assurance est un pari séparé (la moitié de ta mise) qui paie <b>2 contre 1</b> si sa carte cachée vaut 10.</p>
+  <h3>Le calcul</h3>
+  <p>Pour être rentable, il faut qu’au moins <b>1 carte sur 3</b> (33,3 %) vaille 10. Dans un sabot neuf, il y en a 30,8 %.</p>
+  <div class="box">Cartes de valeur 10 restantes : <b>${pct(cx.p[10])}</b><br>Espérance de l’assurance : <b>${sgn(ev)}</b> de la mise d’assurance<br>True count : <b>${tcs(cx.tc)}</b></div>
+  <p>${esc(cx.short)}</p>
+  <div class="tip"><b>À retenir :</b> en stratégie de base, on refuse <b>toujours</b> l’assurance, même avec un blackjack (« paiement égal »). Un compteur la prend à partir d’un true count de +3.</div>`;
+ }else{
+  const E=cx.E||evs(cx.cards,cx.up,cx.p,cx.o),ex=cx.ex||explain(cx,E);
+  const{t,soft}=hv(cx.cards),pairs=cx.o.split&&cx.cards.length===2&&cx.cards[0].v===cx.cards[1].v;
+  const title=pairs?`Paire de ${cx.cards[0].v===1?'As':cx.cards[0].v} contre ${UN(cx.up)}`:`${t} ${soft?'souple':'dur'} contre ${UN(cx.up)}`;
+  const ks=Object.keys(E.ev),max=Math.max(1,...ks.map(k=>Math.abs(E.ev[k])));
+  const bestK=ks.reduce((a,b)=>E.ev[b]>E.ev[a]?b:a);
+  h=`<div class="hd"><div><h2>${esc(title)}</h2>${verd}</div><button class="x" data-x aria-label="Fermer">✕</button></div>`;
+  h+=`<p class="small">Ta main : ${cx.cards.map(c=>RK[c.r]+SU[c.s]).join(' ')} · Croupier : ${RK[cx.upR||cx.up]}${cx.upS!=null?SU[cx.upS]:''}${cx.user?` · Ton choix : <b>${NAME[cx.user]}</b>`:''}</p>`;
+  h+=`<h3>Pourquoi</h3>`;
+  if(cx.rec.dev)h+=`<p><b>Écart de comptage.</b> La stratégie de base dit « ${NAME[cx.rec.base]} », mais au true count ${tcs(cx.tc)} (seuil ${cx.rec.dev.ge?'à partir de':'en dessous de'} ${tcs(cx.rec.dev.i)}), le bon coup devient « ${NAME[cx.rec.dev.a]} ». ${esc(cx.rec.dev.w)}</p>`;
+  h+=ex.L.map(x=>`<p>${esc(x)}</p>`).join('');
+  h+=`<h3>Ce que rapporte chaque option</h3><p class="small">Gain ou perte moyen pour 100 € misés, calculé sur les cartes qui restent.</p>`;
+  h+=ks.sort((a,b)=>E.ev[b]-E.ev[a]).map(k=>evRow(k,E.ev[k],cx,max)).join('');
+  if(cx.user&&!cx.ok&&E.ev[cx.user]!=null&&E.ev[cx.rec.a]!=null){const cost=E.ev[cx.rec.a]-E.ev[cx.user];if(cost>0.0005)h+=`<div class="box">Ton choix coûte environ <b>${F(cost*100,1)} €</b> pour 100 € misés dans cette situation. Répété des centaines de fois, c’est ce qui fait la différence.</div>`}
+  if(bestK!==cx.rec.a){const gap=E.ev[bestK]-(E.ev[cx.rec.a]??0);
+   h+=`<div class="box">Le calcul exact sur ce sabot donne « ${NAME[bestK]} » légèrement devant (${F(gap*100,2)} € pour 100 €). ${gap<.01?'C’est un cas très serré : la stratégie recommandée reste la référence à mémoriser.':S.set.mode==='count'?'La composition actuelle du sabot change l’équilibre.':'C’est l’effet de la composition du sabot à cet instant, ce qu’exploitent les compteurs (mode Comptage dans les réglages).'}</div>`}
+  const lab=['17','18','19','20','21','Saute'];const mx=Math.max(...E.D);
+  h+=`<h3>Ce que fera le croupier avec un ${UN(cx.up)}</h3><div class="ddist">${E.D.map((p,i)=>`<div class="${i===5?'bu':''}"><em>${F(p*100,0)} %</em><i style="height:${p/mx*75}%"></i><span>${lab[i]}</span></div>`).join('')}</div>`;
+  if(cx.up===1||cx.up===10)h+=`<p class="small">Le croupier a vérifié sa carte cachée : il n’a pas blackjack, c’est pris en compte.</p>`;
+  if(t<21){const bo=E.bustOn.map(v=>v===10?'10/V/D/R':v).join(', ');
+   h+=`<h3>Si tu tires une carte</h3><div class="box">${E.pb>0?`Tu sautes avec : <b>${bo}</b>, soit <b>${pct(E.pb)}</b> de risque.`:'<b>Aucune carte</b> ne peut te faire sauter.'}</div>`}
+  h+=`<h3>Le sabot</h3><div class="box">Cartes de valeur 10 restantes : <b>${pct(cx.p[10])}</b> (sabot neuf : 30,8 %)<br>As restants : <b>${pct(cx.p[1])}</b> (neuf : 7,7 %)${cx.rc!=null?`<br>Compte Hi-Lo : <b>${cx.rc>0?'+':''}${cx.rc}</b> · ${F(cx.decks)} jeux restants · True count <b>${tcs(cx.tc)}</b>`:`<br>True count : <b>${tcs(cx.tc)}</b>`}</div>`;
+  if(cx.rec.near){const r=cx.rec.near;h+=`<div class="box">Écart de comptage connu pour cette main : <b>${esc(r.n)}</b> ${r.ge?'à partir d’un':'avec un'} true count ${r.ge?'':'inférieur à '}${tcs(r.i)}. Ici le true count est ${tcs(cx.tc)} : l’écart ${cx.rec.on?'<b>s’applique</b>':'ne s’applique pas'}.${S.set.mode!=='count'?' (Pris en compte seulement en mode Comptage.)':''}</div>`}
+  if(ex.tip)h+=`<div class="tip"><b>À retenir :</b> ${ex.tip}</div>`;
+  h+=`<p class="small" style="margin-top:14px">Calcul : probabilités tirées de la composition des cartes restantes, croupier qui reste sur 17 souple, double après séparation, pas de reséparation dans le calcul.</p>`;
+ }
+ P.innerHTML=h;$('#sheet').classList.add('on');P.scrollTop=0;
+ P.querySelector('[data-x]').onclick=closeSheet;
+}
+const closeSheet=()=>$('#sheet').classList.remove('on');
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
+function dialog(html,btns){
+ return new Promise(res=>{const p=$('#dlgp');p.innerHTML=html+`<div class="acts" style="margin-top:16px">${btns.map((b,i)=>`<button class="b ${b.c||''}" style="grid-column:span ${6/btns.length}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div>`;
+  $('#dlg').classList.add('on');p.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{$('#dlg').classList.remove('on');res(+b.dataset.i)})});
+}
+
+/* ================= Table game ================= */
+const BOTS=[
+ {n:'Léa',c:'#ff9fc0',st:'base',bio:'joue la stratégie de base parfaite'},
+ {n:'Marco',c:'#7fb3ff',st:'safe',bio:'« ne saute jamais » : reste dès 12'},
+ {n:'Yuki',c:'#ffd37a',st:'count',bio:'compte les cartes et adapte ses mises'},
+];
+const botBank={Léa:1000,Marco:1000,Yuki:1000};
+let seats=[],dealer=[],phase='bet',bet=0,busy=false,playerDone=null,insRes=null;
+const spd=()=>[1.6,1,.5][S.set.speed]??1;
+const tick=async(m=1)=>{render();await wait(380*spd()*m)};
+const me=()=>seats.find(s=>s.you);
+function opts(seat,h){
+ const two=h.cards.length===2,bank=seat.you?S.bank:botBank[seat.n];
+ return{dbl:two&&!h.ace&&bank>=h.bet,split:two&&h.cards[0].v===h.cards[1].v&&seat.hands.length<4&&bank>=h.bet&&!h.ace,surr:two&&seat.hands.length===1&&!h.split};
+}
+function pay(seat,x){if(seat.you)S.bank+=x;else botBank[seat.n]+=x}
+async function doAct(seat,a){
+ const h=seat.hands[seat.cur];
+ if(a==='H'){h.cards.push(draw());await tick();if(hv(h.cards).t>=21)h.done=true}
+ else if(a==='S')h.done=true;
+ else if(a==='D'){pay(seat,-h.bet);h.bet*=2;h.dbl=true;h.cards.push(draw());await tick();h.done=true}
+ else if(a==='P'){
+  pay(seat,-h.bet);const c=h.cards.pop(),ace=c.v===1;
+  const nh={cards:[c],bet:h.bet,split:true,ace};h.split=true;h.ace=ace;
+  seat.hands.splice(seat.cur+1,0,nh);await tick(.6);
+  h.cards.push(draw());await tick();
+  if(ace||hv(h.cards).t===21)h.done=true;
+ }
+ else if(a==='R'){h.res='surr';pay(seat,h.bet/2);h.done=true}
+ while(seat.cur<seat.hands.length&&seat.hands[seat.cur].done){
+  seat.cur++;const n=seat.hands[seat.cur];
+  if(n&&n.cards.length===1){n.cards.push(draw());await tick();if(n.ace||hv(n.cards).t===21)n.done=true}
+ }
+ render();
+}
+function botDecide(seat,h,up){
+ const o=opts(seat,h),{t,soft}=hv(h.cards);
+ if(seat.st==='safe'){if(!soft&&t>=12)return'S';if(soft&&t>=18)return'S';if(o.split&&h.cards[0].v===1)return'P';return'H'}
+ return recommend(h.cards,up,o,tcNow(),seat.st==='count'?'count':'base').a;
+}
+async function playBot(seat){
+ const up=dealer[0].v;
+ while(seat.cur<seat.hands.length){
+  const h=seat.hands[seat.cur];
+  if(h.done){seat.cur++;continue}
+  const a=botDecide(seat,h,up);
+  const right=recommend(h.cards,up,opts(seat,h),tcNow(),'base').a;
+  seat.say={t:NAME[a],x:seat.st==='safe'&&a!==right};
+  await tick(.8);
+  await doAct(seat,a);
+ }
+ seat.say=null;
+}
+function resetRound(){seats=[];dealer=[]}
+function buildSeats(){
+ const n=S.set.bots,b=BOTS.slice(0,n),tc=tcNow();
+ const mk=x=>({n:x.n,c:x.c,st:x.st,bio:x.bio,cur:0,hands:[{cards:[],bet:x.st==='count'?25*Math.max(1,Math.min(8,Math.floor(tc))):25}]});
+ const list=b.map(mk);
+ const you={you:true,n:'Toi',cur:0,hands:[{cards:[],bet}]};
+ list.splice(n?1:0,0,you);
+ for(const s of list)if(!s.you)pay(s,-s.hands[0].bet);
+ return list;
+}
+async function deal(){
+ if(phase!=='bet'||busy)return;
+ if(bet<=0){toast('Choisis ta mise avec les jetons');return}
+ if(bet>S.bank){bet=Math.floor(S.bank/5)*5;render();return}
+ busy=true;S.lastBet=bet;
+ if(!shoe.length||shoe.length<=cutAt){newShoe();toast('Nouveau sabot de 8 jeux mélangé : le compte repart à 0');await wait(500)}
+ S.bank-=bet;lastCx=null;$('#fb').className='fb idle';$('#fb').innerHTML=fbHTML(null,'Distribution…');
+ seats=buildSeats();dealer=[];phase='deal';
+ for(let r=0;r<2;r++){
+  for(const s of seats){s.hands[0].cards.push(draw());await tick(.55)}
+  dealer.push(draw(r===0));await tick(.55);
+ }
+ const up=dealer[0];
+ if(up.v===1){
+  phase='ins';busy=false;render();
+  const p=probs(compNow()),tc=tcNow();
+  const y=await new Promise(r=>insRes=r);busy=true;
+  const cx=grade({kind:'ins',user:y?'Y':'N',p,tc,rc,decks:decksLeft()});showFb($('#fb'),cx);
+  const ms=me();ms.ins=y?ms.hands[0].bet/2:0;if(y)S.bank-=ms.ins;
+  for(const s of seats)if(s.st==='count'&&tc>=3){s.ins=s.hands[0].bet/2;pay(s,-s.ins)}
+ }
+ for(const s of seats){if(isBJ(s.hands[0].cards)){s.hands[0].bj=true;s.hands[0].done=true}}
+ if((up.v===1||up.v===10)&&isBJ(dealer)){
+  dealer[1].up=true;dealer[1].flip=true;see(dealer[1]);phase='dealer';await tick(1.2);
+  toast('Le croupier a blackjack');return settle();
+ }
+ phase='play';
+ for(const s of seats){
+  while(s.cur<s.hands.length&&s.hands[s.cur].done)s.cur++;
+  if(s.cur>=s.hands.length)continue;
+  if(s.you){busy=false;render();await new Promise(r=>playerDone=r);busy=true}
+  else await playBot(s);
+ }
+ phase='dealer';
+ dealer[1].up=true;dealer[1].flip=true;see(dealer[1]);await tick(1.1);
+ const live=seats.some(s=>s.hands.some(h=>!h.bj&&h.res!=='surr'&&hv(h.cards).t<=21));
+ if(live)while(hv(dealer).t<17){dealer.push(draw());await tick(1.1)}
+ settle();
+}
+async function act(a){
+ if(phase!=='play'||busy)return;
+ const s=me();if(!s||s.cur>=s.hands.length)return;
+ const h=s.hands[s.cur],o=opts(s,h);
+ if((a==='D'&&!o.dbl)||(a==='P'&&!o.split)||(a==='R'&&!o.surr))return;
+ busy=true;
+ const cx=grade({kind:'play',cards:h.cards.slice(),up:dealer[0].v,upR:dealer[0].r,upS:dealer[0].s,o,tc:tcNow(),rc,decks:decksLeft(),p:probs(compNow()),user:a});
+ showFb($('#fb'),cx);
+ await doAct(s,a);
+ busy=false;
+ if(s.cur>=s.hands.length&&playerDone){const f=playerDone;playerDone=null;busy=true;render();f()}
+ else render();
+}
+function settle(){
+ const dv=hv(dealer).t,dbj=isBJ(dealer),dbust=dv>21;
+ for(const s of seats){
+  let net=0;
+  if(s.ins){if(dbj){pay(s,s.ins*3);net+=s.ins*2}else net-=s.ins}
+  for(const h of s.hands){
+   let r;const t=hv(h.cards).t;
+   if(h.res==='surr'){r='surr';net-=h.bet/2}
+   else if(h.bj&&!h.split){if(dbj){r='push';pay(s,h.bet)}else{r='bj';pay(s,h.bet*2.5);net+=h.bet*1.5}}
+   else if(t>21){r='bust';net-=h.bet}
+   else if(dbj){r='lose';net-=h.bet}
+   else if(dbust||t>dv){r='win';pay(s,h.bet*2);net+=h.bet}
+   else if(t===dv){r='push';pay(s,h.bet)}
+   else{r='lose';net-=h.bet}
+   h.res=r;
+  }
+  s.net=net;
+  if(s.you){S.hands++;sess.h++;S.net+=net;sess.net+=net;if(net>0)S.won++;else if(net<0)S.lost++;else S.push++;if(s.hands.some(h=>h.res==='bj'))S.bj++;if(net>0)snd('win')}
+ }
+ for(const b of BADGES)if(!S.badges[b.k]&&b.t(S)){S.badges[b.k]=Date.now();toast(`Badge débloqué : ${b.n}`)}
+ phase='bet';busy=false;bet=Math.min(S.lastBet,Math.floor(S.bank/5)*5);
+ save();render();renderTop();
+}
+function cardHTML(c){
+ const anim=c.nw?' in':c.flip?' flip':'';c.nw=false;c.flip=false;
+ if(!c.up)return`<div class="cd back${anim}"></div>`;
+ const red=c.s===1||c.s===2;
+ return`<div class="cd${red?' r':''}${anim}"><b>${RK[c.r]}<small>${SU[c.s]}</small></b><i>${SU[c.s]}</i></div>`;
+}
+const resLab={win:['Gagné','w'],bj:['Blackjack !','w'],push:['Égalité','p'],lose:['Perdu','l'],bust:['Sauté','l'],surr:['Abandon','l']};
+function totHTML(cards,h){
+ if(!cards.length)return'<div class="tot" style="visibility:hidden">0</div>';
+ const v=hv(cards);let cl='',tx=v.soft&&v.t<21?`${v.t-10}/${v.t}`:String(v.t);
+ if(isBJ(cards)&&!(h&&h.split)){cl='bj';tx='BJ'}else if(v.t>21)cl='bust';
+ return`<div class="tot ${cl}">${tx}</div>`;
+}
+function render(){
+ // dealer
+ $('#dh').innerHTML=dealer.map(cardHTML).join('');
+ const dt=$('#dt');
+ if(dealer.length){dt.hidden=false;const vis=dealer.filter(c=>c.up);dt.className='tot'+(vis.length===dealer.length&&hv(dealer).t>21?' bust':'');
+  const v=hv(vis);dt.textContent=vis.length<dealer.length?(vis[0].v===1?'1/11':String(v.t)):(isBJ(dealer)?'BJ':(v.soft&&v.t<21&&phase!=='bet'?`${v.t-10}/${v.t}`:String(v.t)))}
+ else dt.hidden=true;
+ // count
+ const cn=$('#cnt');
+ if(S.set.count&&shoe.length){cn.hidden=false;cn.innerHTML=`Compte <b>${rc>0?'+':''}${rc}</b> · True <b>${tcs(tcNow())}</b> · ${F(decksLeft())} jeux restants`}else cn.hidden=true;
+ // bots
+ const bots=seats.length?seats.filter(s=>!s.you):BOTS.slice(0,S.set.bots).map(b=>({n:b.n,c:b.c,hands:[]}));
+ $('#bots').style.gridTemplateColumns=`repeat(${Math.max(bots.length,1)},minmax(0,1fr))`;
+ $('#bots').innerHTML=bots.map(s=>`<div class="seat">${s.say?`<div class="bub${s.say.x?' x':''}">${esc(s.say.t)}</div>`:''}<div class="zname"><span class="dot" style="background:${s.c}"></span>${esc(s.n)} <span class="small">${money(botBank[s.n])}</span></div>
+  <div class="hands">${s.hands.map(h=>`<div style="display:flex;flex-direction:column;align-items:center;gap:3px"><div class="hand">${h.cards.map(cardHTML).join('')}</div>${h.res&&phase==='bet'?`<span class="res ${resLab[h.res][1]}">${resLab[h.res][0]}</span>`:totHTML(h.cards,h)}</div>`).join('')}</div></div>`).join('');
+ // me
+ const m=me(),meEl=$('#me');
+ if(m){
+  meEl.className='zone me'+(m.hands.length>2?' n3':m.hands.length>1?' n2':'');
+  meEl.innerHTML=`<div class="hands">${m.hands.map((h,i)=>`<div class="h1${phase==='play'&&i===m.cur&&!busy?' act':''}"><div class="hand">${h.cards.map(cardHTML).join('')}</div><div style="display:flex;gap:6px;align-items:center">${totHTML(h.cards,h)}${h.res&&phase==='bet'?`<span class="res ${resLab[h.res][1]}">${resLab[h.res][0]}${h.res==='win'?' +'+money(h.bet):h.res==='bj'?' +'+money(h.bet*1.5):''}</span>`:`<span class="betchip">${money(h.bet)}</span>`}</div></div>`).join('')}</div><div class="zname">Toi${m.net!=null&&phase==='bet'?` · ${m.net>=0?'+':''}${money(m.net)}`:''}</div>`;
+ }else{meEl.className='zone me';meEl.innerHTML=`<div class="hand"></div><div class="zname">Toi</div>`}
+ renderCtl();
+}
+function renderCtl(){
+ const c=$('#ctl');
+ if(phase==='bet'){
+  if(S.bank<5&&bet===0){c.innerHTML=`<div class="insq">Plus de jetons ! Le coach t’en offre pour continuer à t’entraîner.</div><div class="acts"><button class="b gold" style="grid-column:span 6" id="refill">Recharger 1 000 €</button></div>`;$('#refill').onclick=()=>{S.bank+=1000;bet=25;save();renderTop();render()};return}
+  c.innerHTML=`<div class="chips">${[5,25,100,500].map(v=>`<button class="chip c${v}" data-c="${v}" aria-label="Jeton ${v}">${v}</button>`).join('')}</div>
+  <div class="betrow"><button class="b" id="clr">Effacer</button><div class="betv">Mise<b>${money(bet)}</b></div><button class="b gold" id="go">Distribuer</button></div>`;
+  c.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const v=+b.dataset.c;if(bet+v<=S.bank){bet+=v;renderCtl()}else toast('Solde insuffisant')});
+  $('#clr').onclick=()=>{bet=0;renderCtl()};$('#go').onclick=deal;
+ }else if(phase==='ins'){
+  c.innerHTML=`<div class="insq">Le croupier montre un As. Assurance (${money(me().hands[0].bet/2)}) ?</div><div class="acts"><button class="b big" id="iy" ${S.bank<me().hands[0].bet/2?'disabled':''}>Oui</button><button class="b big gold" id="in">Non</button></div>`;
+  $('#iy').onclick=()=>{if(insRes){const r=insRes;insRes=null;r(true)}};$('#in').onclick=()=>{if(insRes){const r=insRes;insRes=null;r(false)}};
+ }else{
+  const m=me(),h=m&&phase==='play'&&!busy&&m.cur<m.hands.length?m.hands[m.cur]:null,o=h?opts(m,h):{};
+  c.innerHTML=actsHTML(o,!h);
+  c.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>act(b.dataset.a));
+ }
+}
+function actsHTML(o,off){
+ const B=(a,cl,l,en)=>`<button class="b ${cl}" data-a="${a}" ${off||!en?'disabled':''}>${l}</button>`;
+ return`<div class="acts">${B('H','big hit','Tirer',1)}${B('S','big stand','Rester',1)}${B('D','sm dbl','Doubler',o.dbl)}${B('P','sm spl','Séparer',o.split)}${B('R','sm sur','Abandon',o.surr)}</div>`;
+}
+function renderTop(){
+ $('#bank').innerHTML=`${money(S.bank)}<small>Solde</small>`;
+ const n=lvlOf(S.xp),b=lvlBase(n),nx=lvlBase(n+1);
+ $('#lvlt').innerHTML=`Niv. ${n} · <b>${TITLES[Math.min(n-1,10)]}</b>`;
+ $('#xpb').style.width=((S.xp-b)/(nx-b)*100)+'%';
+ $('#stkn').textContent=S.streak;$('#stk').classList.toggle('hot',S.streak>=10);
+}
+
+/* ================= Drill ================= */
+let dcx=null,dans=false;
+const FOCUS=[['all','Tout'],['hard','Dures'],['soft','Souples'],['pair','Paires'],['weak','Mes erreurs']];
+const rcard=v=>({r:v===10?[10,11,12,13][Math.random()*4|0]:v,s:Math.random()*4|0,v,up:true});
+function randUp(){const r=Math.random()*13|0;return Math.min(r+1,10)}
+function buildFromKey(k){
+ const ty=k[0],[a,u]=k.slice(1).split('v').map(Number);let cards;
+ if(ty==='P')cards=[rcard(a),rcard(a)];
+ else if(ty==='S'){if(a<13||a>20)return null;cards=[rcard(1),rcard(a-11)]}
+ else{const op=[];for(let x=2;x<=10;x++){const y=a-x;if(y>=2&&y<=10&&y!==x&&x<y)op.push([x,y])}
+  if(op.length){const[x,y]=op[Math.random()*op.length|0];cards=[rcard(x),rcard(y)]}
+  else if(a>=13&&a<=21){const b=Math.min(9,a-12);cards=[rcard(10),rcard(b),rcard(a-10-b)]}else return null}
+ return{cards,up:u};
+}
+function newDrill(){
+ let sit=null;const f=S.focus;
+ if(f==='weak'){const ks=Object.entries(S.keys).filter(([k,v])=>v.e>0&&k!=='I').sort((a,b)=>b[1].e/b[1].n-a[1].e/a[1].n||b[1].e-a[1].e).slice(0,12);
+  if(ks.length){const w=ks.map(([k,v])=>v.e);let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<ks.length;i++){r-=w[i];if(r<=0){sit=buildFromKey(ks[i][0]);break}}}
+  else toast('Aucune erreur enregistrée pour l’instant : place au hasard !')}
+ if(!sit){
+  const cat=f==='all'||f==='weak'?(Math.random()<.55?'hard':Math.random()<.55?'soft':'pair'):f;
+  const up=randUp();
+  if(cat==='pair'){const v=randUp();sit={cards:[rcard(v),rcard(v)],up}}
+  else if(cat==='soft'){sit={cards:[rcard(1),rcard(2+(Math.random()*8|0))],up}}
+  else{const t=5+(Math.random()*13|0);sit=buildFromKey(`H${t}v${up}`)||{cards:[rcard(10),rcard(6)],up}}
+ }
+ if(isBJ(sit.cards))return newDrill();
+ const two=sit.cards.length===2,o={dbl:two,split:two&&sit.cards[0].v===sit.cards[1].v,surr:two};
+ const tc=S.set.mode==='count'?Math.round(Math.random()*9-3):0;
+ // composition: 4 jeux restants, biaisée selon le true count
+ const cnt=[0,16,16,16,16,16,16,16,16,16,64],x=2*tc;
+ for(let v=2;v<=6;v++)cnt[v]-=x/5;cnt[10]+=x*.8;cnt[1]+=x*.2;
+ for(const c of sit.cards)cnt[c.v]=Math.max(.5,cnt[c.v]-1);cnt[sit.up]=Math.max(.5,cnt[sit.up]-1);
+ const us=Math.random()*4|0,ur=sit.up===10?[10,11,12,13][Math.random()*4|0]:sit.up;
+ dcx={kind:'play',cards:sit.cards,up:sit.up,upR:ur,upS:us,o,tc,p:probs(cnt),drill:true};dans=false;
+ renderDrill();
+}
+function renderDrill(){
+ $('#dfocus').innerHTML=FOCUS.map(([k,l])=>`<button class="${S.focus===k?'on':''}" data-f="${k}">${l}</button>`).join('');
+ $('#dfocus').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.focus=b.dataset.f;save();newDrill()});
+ $('#dsc').textContent=`${S.drillOk} / ${S.drill}`;$('#dstk').textContent=S.dstreak;
+ const cx=dcx,upc={r:cx.upR,s:cx.upS,v:cx.up,up:true};
+ $('#dtab').innerHTML=`<div class="zname">Croupier</div><div class="hand">${cardHTML(upc)}${cardHTML({up:false})}</div>
+ ${S.set.mode==='count'?`<div class="cnt">True count <b>${tcs(cx.tc)}</b></div>`:''}
+ <div class="hand">${cx.cards.map(c=>cardHTML(Object.assign({},c))).join('')}</div>${totHTML(cx.cards)}
+ <div class="fb ${dans?(cx.ok?'ok':'ko'):'idle'}" id="dfb">${dans?'':fbHTML(null,'Quel est le bon coup ?')}</div>`;
+ if(dans)showFb($('#dfb'),cx);
+ if(dans){$('#dacts').innerHTML=`<button class="b gold" style="grid-column:span 6;min-height:52px" id="dnext">Situation suivante</button>`;$('#dnext').onclick=newDrill}
+ else{$('#dacts').innerHTML=actsHTML(cx.o,false).replace(/^<div class="acts">|<\/div>$/g,'');$('#dacts').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{if(dans)return;const a=b.dataset.a;dcx.user=a;grade(dcx);dans=true;renderDrill()})}
+}
+
+/* ================= Progress view ================= */
+function renderProg(){
+ const n=lvlOf(S.xp),b=lvlBase(n),nx=lvlBase(n+1),acc=S.dec?S.ok/S.dec:0,a100=acc100();
+ const cats=['hard','soft','pair','ins'].map(k=>{const c=S.cat[k]||{n:0,ok:0};return{k,n:c.n,r:c.n?c.ok/c.n:0}});
+ const ss=S.sessions.filter(s=>s.d>0||s.h>0).slice(-10).reverse();
+ const errs=Object.entries(S.keys).filter(([k,v])=>v.e>0).sort((a,b)=>b[1].e-a[1].e||b[1].e/b[1].n-a[1].e/a[1].n).slice(0,6);
+ const cl=r=>r>=.9?'':r>=.75?'m':'l';
+ let h=`<h1>Ta progression</h1><p class="lead">Chaque décision compte, à la table comme dans les exercices.</p>
+ <div class="hero"><div class="t"><strong>Niveau ${n}</strong><span>${TITLES[Math.min(n-1,10)]}</span></div>
+ <div class="xp"><i style="width:${(S.xp-b)/(nx-b)*100}%"></i></div><div class="small" style="color:#d5e6dc">${S.xp-b} / ${nx-b} XP vers le niveau ${n+1} · Série actuelle ${S.streak} · Record ${S.best}</div></div>
+ <div class="figs" style="margin-top:10px">
+  <div class="fig ${acc>=.9?'g':acc>=.75?'y':'r'}"><b>${S.dec?F(acc*100,0)+' %':'—'}</b><span>Précision globale</span></div>
+  <div class="fig ${a100>=.9?'g':a100>=.75?'y':'r'}"><b>${S.hist.length?F(a100*100,0)+' %':'—'}</b><span>Sur les 100 derniers coups</span></div>
+  <div class="fig"><b>${S.dec}</b><span>Décisions analysées</span></div>
+  <div class="fig"><b>${S.hands}</b><span>Mains jouées</span></div>
+  <div class="fig ${S.net>=0?'g':'r'}"><b>${S.net>=0?'+':'−'}${money(Math.abs(S.net))}</b><span>Gains nets</span></div>
+  <div class="fig y"><b>${S.bj}</b><span>Blackjacks</span></div>
+ </div>
+ <h2>Précision par type de main</h2><div class="rows">${cats.map(c=>`<div class="row"><span>${CATN[c.k]}</span><div class="bar"><i class="${cl(c.r)}" style="width:${c.r*100}%"></i></div><em>${c.n?F(c.r*100,0)+' % · '+c.n:'—'}</em></div>`).join('')}</div>`;
+ h+=`<h2>Tes points faibles</h2>`;
+ h+=errs.length?`<div class="rows">${errs.map(([k,v])=>{const sit=k==='I'?null:buildFromKey(k);let good='';if(k==='I')good=S.set.mode==='count'?'Assurance seulement à partir de TC +3':'Refuser l’assurance';else if(sit){const o={dbl:sit.cards.length===2,split:k[0]==='P',surr:sit.cards.length===2};good='Bon coup : '+NAME[resolve(basicRaw(sit.cards,sit.up,o),o)]}
+   return`<button class="err" data-k="${k}"><b>${esc(klabel(k))}</b><span class="go">${k==='I'?'':'S’entraîner'}</span><span>${v.e} erreur${v.e>1?'s':''} sur ${v.n} · ${esc(good)}</span></button>`}).join('')}</div>
+   <button class="ghost" id="gow">Entraîner tous mes points faibles →</button>`:`<p class="lead">Aucune erreur pour l’instant. Joue quelques mains !</p>`;
+ h+=`<h2>Tes sessions</h2>`;
+ h+=ss.length?`<div class="rows">${ss.map(s=>{const r=s.d?s.ok/s.d:0,dt=new Date(s.t);return`<div class="row"><span>${dt.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} ${dt.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span><div class="bar"><i class="${cl(r)}" style="width:${r*100}%"></i></div><em>${s.d?F(r*100,0)+' %':'—'} · ${s.d} coups</em></div>`}).join('')}</div>`:'<p class="lead">Ta première session commence maintenant.</p>';
+ h+=`<h2>Badges</h2><div class="badges">${BADGES.map(x=>`<div class="bdg ${S.badges[x.k]?'on':''}"><i>${x.i}</i>${esc(x.n)}</div>`).join('')}</div>`;
+ $('#prog').innerHTML=h;
+ $('#prog').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='I')return;const sit=buildFromKey(k);if(!sit)return;const two=sit.cards.length===2;dcx={kind:'play',cards:sit.cards,up:sit.up,upR:sit.up,upS:Math.random()*4|0,o:{dbl:two,split:k[0]==='P',surr:two},tc:0,p:probs([0,32,32,32,32,32,32,32,32,32,128]),drill:true};dans=false;go('drill',true)});
+ const gw=$('#gow');if(gw)gw.onclick=()=>{S.focus='weak';save();go('drill')};
+}
+
+/* ================= Strategy view ================= */
+const CODE={H:'T',S:'R',D:'D',Ds:'Dr',P:'S',Rh:'A'};
+let stab='hard';
+function renderStrat(){
+ const ups=[2,3,4,5,6,7,8,9,10,1],o={dbl:true,split:true,surr:true};
+ let rows=[];
+ if(stab==='hard')rows=[8,9,10,11,12,13,14,15,16,17].map(t=>({l:t===8?'5–8':t===17?'17+':String(t),k:u=>`H${t}v${u}`}));
+ else if(stab==='soft')rows=[13,14,15,16,17,18,19,20].map(t=>({l:`A,${t-11}`,k:u=>`S${t}v${u}`}));
+ else rows=[1,10,9,8,7,6,5,4,3,2].map(v=>({l:v===1?'A,A':`${v},${v}`,k:u=>`P${v}v${u}`}));
+ const cell=k=>{const s=buildFromKey(k);if(!s)return'';const raw=basicRaw(s.cards,s.up,o),c=CODE[raw];return`<td><button class="a${c}" data-k="${k}" aria-label="${esc(klabel(k))}">${c}</button></td>`};
+ $('#strat').innerHTML=`<h1>Stratégie de base</h1><p class="lead">8 jeux · le croupier reste sur 17 souple · double sur 2 cartes et après séparation · abandon tardif. Touche une case pour l’explication et les probabilités.</p>
+ <div class="seg" id="stabs">${[['hard','Mains dures'],['soft','Mains souples'],['pair','Paires']].map(([k,l])=>`<button class="${stab===k?'on':''}" data-t="${k}">${l}</button>`).join('')}</div>
+ <table class="chart"><thead><tr><th class="rh">Toi</th>${ups.map(u=>`<th>${UN(u)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><th class="rh">${r.l}</th>${ups.map(u=>cell(r.k(u))).join('')}</tr>`).join('')}</tbody></table>
+ <div class="legend"><span><i class="aT">T</i>Tirer</span><span><i class="aR">R</i>Rester</span><span><i class="aD">D</i>Doubler (sinon tirer)</span><span><i class="aDr">Dr</i>Doubler (sinon rester)</span><span><i class="aS">S</i>Séparer</span><span><i class="aA">A</i>Abandonner (sinon tirer)</span></div>
+ <p class="small">Colonnes : carte visible du croupier.</p>
+ <h2>Les 10 règles d’or</h2><div class="list">${[
+  'Refuse toujours l’assurance (sauf si tu comptes : TC +3).','Sépare toujours les As et les 8.','Ne sépare jamais les 10 ni les 5.','Double 11 contre tout sauf l’As, 10 contre 2 à 9.','Reste sur 12 à 16 contre 2 à 6 (sauf 12 contre 2 et 3).','Tire sur 12 à 16 contre 7 à As.','Abandonne 16 contre 9, 10, As et 15 contre 10.','Reste toujours sur 17 dur et plus.','Ne reste jamais sur 17 souple ou moins.','18 souple : double contre 3 à 6, tire contre 9, 10, As.'
+ ].map((t,i)=>`<div><span>${t}</span><b>${i+1}</b></div>`).join('')}</div>
+ <h2>Écarts de comptage Hi-Lo</h2>
+ <p class="lead">Compte +1 pour 2 à 6, 0 pour 7 à 9, −1 pour 10 à As. True count = compte ÷ jeux restants. Ces écarts s’appliquent en mode Comptage.</p>
+ <div class="list"><div><span>Assurance</span><b>TC ≥ +3</b></div>${DEV.map(r=>`<div><span>${esc(r.n)}</span><b>TC ${r.ge?'≥':'<'} ${tcs(r.i).replace(',0','')}</b></div>`).join('')}</div>
+ <h2>Mise selon le compte</h2><div class="list"><div><span>True count +1 ou moins</span><b>mise minimum</b></div><div><span>+2</span><b>×2</b></div><div><span>+3</span><b>×4</b></div><div><span>+4</span><b>×6</b></div><div><span>+5 et plus</span><b>×8</b></div></div>`;
+ $('#stabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{stab=b.dataset.t;renderStrat()});
+ $('#strat').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,s=buildFromKey(k);const two=s.cards.length===2;const oo={dbl:two,split:k[0]==='P',surr:two};
+  const cnt=[0,32,32,32,32,32,32,32,32,32,128];for(const c of s.cards)cnt[c.v]--;cnt[s.up]--;
+  const cx={kind:'play',cards:s.cards,up:s.up,o:oo,tc:0,p:probs(cnt)};cx.rec=recommend(s.cards,s.up,oo,0,'base');openDetail(cx)});
+}
+
+/* ================= Settings ================= */
+function renderSet(){
+ const seg=(id,arr,cur)=>`<div class="seg" data-s="${id}">${arr.map(([v,l])=>`<button class="${cur===v?'on':''}" data-v="${v}">${l}</button>`).join('')}</div>`;
+ const tg=(id,on)=>`<button class="tg ${on?'on':''}" data-tg="${id}" role="switch" aria-checked="${on}" aria-label="${id}"></button>`;
+ $('#sets').innerHTML=`<h1>Réglages</h1><p class="lead">Règles de la table : 8 jeux, sabot recoupé aux trois quarts, blackjack payé 3 contre 2, croupier qui reste sur tous les 17, double sur deux cartes et après séparation, jusqu’à 4 mains, As séparés une seule carte, abandon tardif, assurance.</p>
+ <div class="set">
+ <div class="opt"><h3>Niveau du coach</h3><p>En mode Comptage, le coach corrige aussi selon le true count (écarts Hi-Lo) et l’assurance.</p>${seg('mode',[['base','Stratégie de base'],['count','Comptage Hi-Lo']],S.set.mode)}</div>
+ <div class="opt sw"><div><h3>Afficher le compte</h3><p>Compte courant, true count et jeux restants sur la table.</p></div>${tg('count',S.set.count)}</div>
+ <div class="opt"><h3>Joueurs robots</h3><p>${BOTS.map(b=>`<b>${b.n}</b> ${b.bio}`).join(' · ')}.</p>${seg('bots',[[0,'Aucun'],[1,'1'],[2,'2'],[3,'3']],S.set.bots)}</div>
+ <div class="opt"><h3>Vitesse de jeu</h3>${seg('speed',[[0,'Lente'],[1,'Normale'],[2,'Rapide']],S.set.speed)}</div>
+ <div class="opt sw"><div><h3>Sons</h3><p>Cartes, bonnes et mauvaises décisions.</p></div>${tg('sound',S.set.sound)}</div>
+ <div class="opt"><h3>Solde</h3><p>Tu as ${money(S.bank)}. Les jetons sont virtuels.</p><button class="b" id="rb" style="width:100%">Remettre le solde à 1 000 €</button></div>
+ <div class="opt"><h3>Installer sur l’iPhone</h3><p>Dans Safari : bouton Partager, puis « Sur l’écran d’accueil ». L’appli s’ouvre alors en plein écran, fonctionne hors connexion et garde ta progression sur ce téléphone.</p></div>
+ <div class="opt"><h3>Recommencer à zéro</h3><p>Efface niveaux, statistiques, badges et sessions.</p><button class="b" id="rz" style="width:100%;color:var(--bad)">Effacer ma progression</button></div>
+ </div>`;
+ $('#sets').querySelectorAll('[data-s]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=g.dataset.s;let v=b.dataset.v;if(k!=='mode')v=+v;S.set[k]=v;save();renderSet();if(phase==='bet'&&!busy)render()}));
+ $('#sets').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tg;S.set[k]=!S.set[k];save();renderSet();render()});
+ $('#rb').onclick=()=>{if(phase!=='bet'||busy){toast('Termine la main en cours');return}S.bank=1000;bet=Math.min(bet,1000);save();renderTop();render();renderSet();toast('Solde remis à 1 000 €')};
+ $('#rz').onclick=async()=>{if(phase!=='bet'||busy){toast('Termine la main en cours');return}const i=await dialog('<h2>Effacer ta progression ?</h2><p>Niveau, statistiques, badges et sessions seront remis à zéro. Les réglages sont conservés.</p>',[{t:'Annuler'},{t:'Effacer',c:'hit'}]);if(i!==1)return;const st=S.set;S=defState();S.set=st;sess.d=sess.ok=sess.h=sess.net=0;S.sessions=[sess];save();renderTop();render();renderSet();toast('Progression effacée')};
+}
+
+/* ================= Navigation ================= */
+function go(v,keep){
+ document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ if(v==='prog')renderProg();if(v==='strat')renderStrat();if(v==='set')renderSet();
+ if(v==='drill'){if(keep&&dcx)renderDrill();else if(!dcx||dans)newDrill();else renderDrill()}
+ if(v==='table')render();
+}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+
+/* ================= Boot ================= */
+bet=Math.min(S.lastBet||25,Math.floor(S.bank/5)*5);
+newShoe();renderTop();render();
+if('serviceWorker'in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')&&!location.hostname.endsWith('claudeusercontent.com')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+window.__bj={S,recommend,basicRaw,evs,probs,dealerDist,go,act,deal,state:()=>({phase,busy,seats,dealer})};
+}
+</script>
+</body>
+</html>
